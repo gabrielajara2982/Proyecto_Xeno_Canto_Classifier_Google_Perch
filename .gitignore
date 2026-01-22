@@ -1,3 +1,26 @@
-__pycache__
-.env
-.learn
+# Entorno virtual
+venv/
+
+# Cachés de Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Archivos de Jupyter
+.ipynb_checkpoints/
+
+# Archivos de Streamlit
+.streamlit/
+
+# Archivos temporales
+*.log
+*.tmp
+*.temp
+
+# Sistemas
+.DS_Store
+Thumbs.db
+
+.streamlit/secrets.toml
+venv/
