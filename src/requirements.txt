@@ -30,3 +30,6 @@ fsspec>=2026.1.0
 matplotlib>=3.7.0
 scipy>=1.17.0
 python-dotenv
+sqlalchemy
+psycopg2-binary
+
