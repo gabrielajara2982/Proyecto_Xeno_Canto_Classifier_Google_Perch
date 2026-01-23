@@ -8,16 +8,14 @@ import os
 import pandas as pd
 import google.generativeai as genai
 
-
 # -----------------------------
 # CONFIGURACIÓN DE PÁGINA
 # -----------------------------
 st.set_page_config(page_title="BirdID – MP3", layout="centered")
 st.title("🐦 Reconocimiento de Aves – desde audio MP3")
 
-# Google API Key en Streamlit Secrets
-#genai.configure(api_key=st.secrets["GOOGLE_API_KEY"]) no funciona para render solo local 
-genai.configure(api_key=os.environ["GOOGLE_API_KEY"]) # cambio a os.environ para que lea render
+# Google API Key en Render Environment Variables
+genai.configure(api_key=os.environ["GOOGLE_API_KEY"])
 
 # -----------------------------
 # CONSTANTES
@@ -27,12 +25,21 @@ SR = 32000
 WINDOW_SIZE = 160000  # 5 segundos
 
 # -----------------------------
+# BASE DIR DEL PROYECTO
+# -----------------------------
+# Esto asegura que las rutas funcionen tanto local como en Render
+BASE_DIR = os.path.dirname(os.path.dirname(__file__))
+
+# -----------------------------
 # CARGA DE MODELOS Y DATASET
 # -----------------------------
-pipeline = joblib.load("models/perch_logreg_softmax.joblib")
-label_encoder = joblib.load("models/label_encoder.joblib")
+pipeline_path = os.path.join(BASE_DIR, "models", "perch_logreg_softmax.joblib")
+label_encoder_path = os.path.join(BASE_DIR, "models", "label_encoder.joblib")
 
-dataset_path = "data/processed/df_final_filtrado.parquet"
+pipeline = joblib.load(pipeline_path)
+label_encoder = joblib.load(label_encoder_path)
+
+dataset_path = os.path.join(BASE_DIR, "data", "processed", "df_final_filtrado.parquet")
 try:
     dataset = pd.read_parquet(dataset_path, engine='fastparquet')
 except FileNotFoundError:
