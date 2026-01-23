@@ -10,7 +10,7 @@ __pycache__/
 # Archivos de Jupyter
 .ipynb_checkpoints/
 
-# Archivos de Streamlit
+# Archivos de Streamlit (secrets van en Render)
 .streamlit/
 
 # Archivos temporales
@@ -21,6 +21,3 @@ __pycache__/
 # Sistemas
 .DS_Store
 Thumbs.db
-
-.streamlit/secrets.toml
-venv/

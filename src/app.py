@@ -1,8 +1,3 @@
-from utils import db_connect
-engine = db_connect()
-
-# your code here
-
 import streamlit as st
 import numpy as np
 import librosa

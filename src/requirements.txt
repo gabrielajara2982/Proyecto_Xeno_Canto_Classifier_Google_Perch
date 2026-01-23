@@ -26,10 +26,7 @@ pyarrow>=23.0.0
 fastparquet>=2025.12.0
 fsspec>=2026.1.0
 
-# Extras (opcional, por compatibilidad con librosa y matplotlib si se usan gráficas)
+# Extras (opcional)
 matplotlib>=3.7.0
 scipy>=1.17.0
-python-dotenv
-sqlalchemy
-psycopg2-binary
 
