@@ -12,7 +12,7 @@ import google.generativeai as genai
 # CONFIGURACIÓN DE PÁGINA
 # -----------------------------
 st.set_page_config(page_title="BirdID – MP3", layout="centered")
-st.title("🐦 Reconocimiento de Aves – desde audio MP3")
+st.title("🐦 Identificador del canto de aves – desde audio MP3")
 
 # Google API Key en Render Environment Variables
 genai.configure(api_key=os.environ["GOOGLE_API_KEY"])
