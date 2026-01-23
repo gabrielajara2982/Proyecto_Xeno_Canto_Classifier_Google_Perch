@@ -20,9 +20,12 @@ genai.configure(api_key=os.environ["GOOGLE_API_KEY"])
 # -----------------------------
 # CONSTANTES
 # -----------------------------
-EMBED_MODEL = "models/audio-embedding-001"
+#EMBED_MODEL = "models/audio-embedding-001" version antigua
+EMBED_MODEL = "models/embedding-001"
 SR = 32000
 WINDOW_SIZE = 160000  # 5 segundos
+
+
 
 # -----------------------------
 # BASE DIR DEL PROYECTO
