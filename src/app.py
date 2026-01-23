@@ -16,7 +16,8 @@ st.set_page_config(page_title="BirdID – MP3", layout="centered")
 st.title("🐦 Reconocimiento de Aves – desde audio MP3")
 
 # Google API Key en Streamlit Secrets
-genai.configure(api_key=st.secrets["GOOGLE_API_KEY"])
+#genai.configure(api_key=st.secrets["GOOGLE_API_KEY"]) no funciona para render solo local 
+genai.configure(api_key=os.environ["GOOGLE_API_KEY"]) # cambio a os.environ para que lea render
 
 # -----------------------------
 # CONSTANTES
