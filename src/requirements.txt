@@ -29,3 +29,4 @@ fsspec>=2026.1.0
 # Extras (opcional, por compatibilidad con librosa y matplotlib si se usan gráficas)
 matplotlib>=3.7.0
 scipy>=1.17.0
+python-dotenv
