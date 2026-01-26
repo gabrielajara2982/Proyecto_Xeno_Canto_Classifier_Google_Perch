@@ -25,14 +25,14 @@ st.markdown(
 # -----------------------------
 # 2️⃣ Rutas relativas (base repo)
 # -----------------------------
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent  # sube de src/ a la raíz
 MODELS_DIR = BASE_DIR / "models"
-DATA_DIR = BASE_DIR / "data" / "processed"
+DATA_DIR = BASE_DIR / "data/processed"
 
 PIPELINE_FILE = MODELS_DIR / "perch_logreg_softmax.joblib"
 LABEL_ENCODER_FILE = MODELS_DIR / "label_encoder.joblib"
 DATASET_PATH = DATA_DIR / "df_final_filtrado.parquet"
-PERCH_MODEL_PATH = BASE_DIR / "perch_model"  # ruta donde se descomprime en Build Command
+PERCH_MODEL_PATH = BASE_DIR / "perch_model"  # ruta donde se descomprime el modelo en Build Command
 
 # -----------------------------
 # 3️⃣ Cargar clasificador y dataset
