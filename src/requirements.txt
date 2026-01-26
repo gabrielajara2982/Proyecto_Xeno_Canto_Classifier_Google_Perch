@@ -1,0 +1,22 @@
+# CORE UI
+streamlit>=1.40.0
+
+# TensorFlow y Perch
+tensorflow-cpu==2.15.0
+tensorflow-hub>=0.13.0
+
+# DATOS
+numpy>=1.24.4,<1.25.0
+pandas>=2.4.0
+fastparquet>=2023.11.0,<2024.0.0
+pyarrow>=12.0.0
+
+# AUDIO
+librosa>=0.11.0
+soundfile>=0.13.1
+audioread>=3.1.0
+
+# ML
+scikit-learn>=1.6.0
+joblib>=1.5.0
+scipy>=1.15.0
