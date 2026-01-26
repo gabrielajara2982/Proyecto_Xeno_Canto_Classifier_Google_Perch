@@ -1,32 +1,26 @@
-# Framework y UI
-streamlit>=1.24.1
+# MOTOR CORE Y UI
+streamlit>=1.40.0
 
-# Cálculos numéricos y manipulación de datos
-numpy>=1.24.2
-pandas>=2.3.3
+# TensorFlow y Perch 1280 dims
+tensorflow-cpu>=2.15.0
+tensorflow-hub>=0.13.0
 
-# Procesamiento de audio
+# PROCESAMIENTO DE AUDIO
 librosa>=0.11.0
 soundfile>=0.13.1
-soxr>=1.0.0
+soxr>=1.0.3
 audioread>=3.1.0
 
-# Machine Learning
-scikit-learn>=1.8.0
-joblib>=1.5.3
+# MACHINE LEARNING
+scikit-learn>=1.6.0
+joblib>=1.5.0
+scipy>=1.15.0
 
-# Embeddings de Google
-google-generativeai>=0.8.6
-google-api-core>=2.29.0
-google-auth>=2.47.0
-google-api-python-client>=2.188.0
+# MANIPULACIÓN DE DATOS
+numpy<2.0.0
+pandas>=2.4.0
+fastparquet>=2026.1.0
+pyarrow>=19.0.0
 
-# Lectura/Escritura Parquet
-pyarrow>=23.0.0
-fastparquet>=2025.12.0
-fsspec>=2026.1.0
-
-# Extras (opcional)
-matplotlib>=3.7.0
-scipy>=1.17.0
-
+# UTILIDADES
+setuptools

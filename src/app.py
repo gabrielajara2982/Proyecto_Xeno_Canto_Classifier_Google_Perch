@@ -1,125 +1,142 @@
 import streamlit as st
+import os
+import time
+import tempfile
 import numpy as np
 import librosa
 import joblib
-import tempfile
-import time
-import os
+import tensorflow as tf
+import tensorflow_hub as hub
 import pandas as pd
-import google.generativeai as genai
 
 # -----------------------------
-# CONFIGURACIÓN DE PÁGINA
+# 1️⃣ Configuración Streamlit
 # -----------------------------
-st.set_page_config(page_title="BirdID – MP3", layout="centered")
-st.title("🐦 Identificador del canto de aves – desde audio MP3")
-
-# Google API Key en Render Environment Variables
-genai.configure(api_key=os.environ["GOOGLE_API_KEY"])
+st.set_page_config(page_title="BirdID – PERCH 1280", page_icon="🐦", layout="centered")
+st.title("🐦 Identificador de aves por su canto")
+st.markdown("Modelo **Google Perch 1280 dims** con clasificador entrenado (`.joblib`). Fuente: XenoCanto")
 
 # -----------------------------
-# CONSTANTES
+# 2️⃣ Rutas relativas
 # -----------------------------
-#EMBED_MODEL = "models/audio-embedding-001" version antigua
-EMBED_MODEL = "models/embedding-001"
-SR = 32000
-WINDOW_SIZE = 160000  # 5 segundos
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
-
-
-# -----------------------------
-# BASE DIR DEL PROYECTO
-# -----------------------------
-# Esto asegura que las rutas funcionen tanto local como en Render
-BASE_DIR = os.path.dirname(os.path.dirname(__file__))
+PIPELINE_FILE = os.path.join(BASE_DIR, "models", "perch_logreg_softmax.joblib")
+LABEL_ENCODER_FILE = os.path.join(BASE_DIR, "models", "label_encoder.joblib")
+DATASET_PATH = os.path.join(BASE_DIR, "data", "processed", "df_final_filtrado.parquet")
 
 # -----------------------------
-# CARGA DE MODELOS Y DATASET
+# 3️⃣ Cargar clasificador y dataset
 # -----------------------------
-pipeline_path = os.path.join(BASE_DIR, "models", "perch_logreg_softmax.joblib")
-label_encoder_path = os.path.join(BASE_DIR, "models", "label_encoder.joblib")
+@st.cache_resource
+def load_classifier():
+    pipeline = joblib.load(PIPELINE_FILE)
+    label_encoder = joblib.load(LABEL_ENCODER_FILE)
+    return pipeline, label_encoder
 
-pipeline = joblib.load(pipeline_path)
-label_encoder = joblib.load(label_encoder_path)
-
-dataset_path = os.path.join(BASE_DIR, "data", "processed", "df_final_filtrado.parquet")
 try:
-    dataset = pd.read_parquet(dataset_path, engine='fastparquet')
-except FileNotFoundError:
-    st.error(f"❌ No se encontró el dataset en {dataset_path}")
+    pipeline, label_encoder = load_classifier()
+except Exception as e:
+    st.error(f"❌ Error al cargar clasificador: {e}")
+
+# Dataset opcional
+try:
+    dataset = pd.read_parquet(DATASET_PATH, engine='fastparquet')
+except Exception:
     dataset = pd.DataFrame()
 
 # -----------------------------
-# FUNCIONES
+# 4️⃣ Cargar modelo PERCH desde TF Hub
 # -----------------------------
-def mp3_to_embedding(audio_path):
-    """Convierte un archivo MP3 en un embedding de audio usando Google Generative AI."""
+@st.cache_resource(show_spinner=True)
+def load_perch_model():
+    url = "https://tfhub.dev/google/perch/1"  # Cambiar si hay otra versión
+    return hub.load(url)
+
+try:
+    perch_model = load_perch_model()
+except Exception as e:
+    st.error(f"❌ Error al cargar modelo Perch: {e}")
+
+# -----------------------------
+# 5️⃣ Funciones de audio y embeddings
+# -----------------------------
+SR = 32000
+WINDOW_SIZE = 160000  # 5 s de audio
+
+def get_embedding(audio_path):
+    """Procesa el audio y devuelve embedding promedio de 1280 dims"""
     audio, _ = librosa.load(audio_path, sr=SR, mono=True)
     
-    # Padding si el audio es más corto que el tamaño de ventana
+    # Limitar audio a 2 minutos para Streamlit Free
+    max_samples = SR * 120
+    if len(audio) > max_samples:
+        audio = audio[:max_samples]
+
+    # Ventanas de 5 segundos
     if len(audio) < WINDOW_SIZE:
         audio = np.pad(audio, (0, WINDOW_SIZE - len(audio)))
-    
-    # Crear chunks
-    chunks = [audio[i:i + WINDOW_SIZE] for i in range(0, len(audio) - WINDOW_SIZE + 1, WINDOW_SIZE)]
-    if not chunks:  # Audio muy corto
         chunks = [audio]
+    else:
+        chunks = [audio[i:i+WINDOW_SIZE] for i in range(0, len(audio)-WINDOW_SIZE+1, WINDOW_SIZE)]
 
-    embeddings = []
+    all_embeddings = []
     for chunk in chunks:
-        response = genai.embed_content(
-            model=EMBED_MODEL,
-            content={"mime_type": "audio/wav", "data": chunk.astype(np.float32).tobytes()}
-        )
-        embeddings.append(response["embedding"])
+        tensor = tf.convert_to_tensor(chunk[np.newaxis, :], dtype=tf.float32)
+        outputs = perch_model(tensor)
+        if isinstance(outputs, dict):
+            emb = outputs['embedded_feature']
+        else:
+            emb = outputs[1] if isinstance(outputs, (list, tuple)) else outputs
+        all_embeddings.append(np.mean(emb, axis=0))
+        del tensor, outputs, emb  # liberar RAM
 
-    return np.mean(embeddings, axis=0).reshape(1, -1)
+    final_embedding = np.mean(all_embeddings, axis=0).reshape(1, -1)
+    return final_embedding
 
 # -----------------------------
-# INTERFAZ STREAMLIT
+# 6️⃣ Interfaz Streamlit
 # -----------------------------
 uploaded = st.file_uploader("Sube un archivo MP3", type=["mp3"])
 
 if uploaded is not None:
     st.audio(uploaded, format="audio/mp3")
-    audio_path = None
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tmp:
+        tmp.write(uploaded.getbuffer())
+        audio_path = tmp.name
 
-    try:
-        # Guardar temporalmente el archivo subido
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tmp:
-            tmp.write(uploaded.read())
-            audio_path = tmp.name
-
-        if st.button("Predict"):
-            with st.spinner("Analizando audio..."):
-                start = time.time()
-                features = mp3_to_embedding(audio_path)
-
+    if st.button("🔍 Identificar Especie"):
+        with st.spinner("Analizando audio..."):
+            start_time = time.time()
+            try:
+                features = get_embedding(audio_path)
                 probs = pipeline.predict_proba(features)
                 conf = np.max(probs)
                 pred = pipeline.predict(features)
-                scientific_name = label_encoder.inverse_transform(pred)[0]
+                nombre_cientifico = label_encoder.inverse_transform(pred)[0]
 
-                if conf < 0.40:
-                    st.warning(f"❓ No identificable (confianza {conf:.2%})")
+                if conf < 0.25:
+                    st.warning(f"⚠️ Confianza baja ({conf:.2%}). Resultado probable: **{nombre_cientifico}**")
                 else:
-                    st.success(f"🐦 Especie científica: {scientific_name} (confianza {conf:.2%})")
+                    st.success(f"✅ Especie identificada: **{nombre_cientifico}**")
+                    st.metric("Confianza", f"{conf:.2%}")
 
-                    if not dataset.empty:
-                        info = dataset[dataset['scientificName'] == scientific_name]
-                        if not info.empty:
-                            st.write(f"**Nombre común:** {info.iloc[0]['vernacularName']}")
-                            st.write(f"**País:** {info.iloc[0]['country']}")
-                            st.write(f"**Descripción:** {info.iloc[0]['description']}")
-                        else:
-                            st.info("⚠️ Información adicional no disponible en el dataset.")
+                if not dataset.empty:
+                    info = dataset[dataset['scientificName'] == nombre_cientifico]
+                    if not info.empty:
+                        st.write(f"**Nombre común:** {info.iloc[0]['vernacularName']}")
+                        st.write(f"**País:** {info.iloc[0]['country']}")
+                        st.write(f"**Descripción:** {info.iloc[0]['description']}")
+                    else:
+                        st.info("⚠️ Información adicional no disponible en el dataset.")
 
-                st.caption(f"⏱ Tiempo de análisis: {time.time() - start:.2f}s")
+                st.caption(f"⏱ Tiempo de análisis: {time.time() - start_time:.2f}s")
 
-    except Exception as e:
-        st.error(f"❌ Error: {e}")
+            except Exception as e:
+                st.error(f"❌ Error al analizar el audio: {e}")
 
-    finally:
-        # Asegurar que se borre el archivo temporal
-        if audio_path and os.path.exists(audio_path):
-            os.remove(audio_path)
+            finally:
+                if os.path.exists(audio_path):
+                    os.remove(audio_path)
+
+

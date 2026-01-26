@@ -21,3 +21,8 @@ __pycache__/
 # Sistemas
 .DS_Store
 Thumbs.db
+
+# --- Seguridad de Google Cloud (Añadir esto) ---
+*.json
+.env
+.streamlit/secrets.toml
