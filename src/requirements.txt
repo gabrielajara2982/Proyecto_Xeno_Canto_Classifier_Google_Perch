@@ -1,26 +1,29 @@
 # --- INTERFAZ ---
 streamlit>=1.40.0
 
-# --- INTELIGENCIA ARTIFICIAL (Motor Perch 1280) ---
-# TensorFlow 2.15 es la versión más sólida para Python 3.10
+# --- INTELIGENCIA ARTIFICIAL (Extractor Perch 1280) ---
+# Usamos la versión de CPU para no agotar la RAM de Render
 tensorflow-cpu==2.15.0
 tensorflow-hub>=0.16.1
 
 # --- PROCESAMIENTO DE AUDIO ---
-# Versiones específicas para evitar errores de códecs en Linux
 librosa==0.10.1
 soundfile>=0.13.1
 audioread>=3.1.0
 resampy>=0.4.3
 
-# --- MACHINE LEARNING Y DATOS (Para tu .joblib entrenado en 3.10) ---
-# Mantenemos NumPy < 2.0.0 para evitar errores de compatibilidad
-numpy>=1.26.4,<2.0.0
-pandas>=2.2.0
-scikit-learn==1.3.2
-joblib>=1.3.2
-scipy>=1.11.4
+# --- MACHINE LEARNING (Ajustado a tu entrenamiento 1.7.2) ---
+# Esto corrige el error de "InconsistentVersionWarning"
+scikit-learn==1.7.2
+joblib>=1.5.0
+scipy>=1.15.0
 
-# --- FORMATOS DE ARCHIVOS ---
+# --- MANIPULACIÓN DE DATOS ---
+# Importante mantener NumPy < 2.0.0 para compatibilidad con TensorFlow
+numpy>=1.26.4,<2.0.0
+pandas>=2.4.0
 fastparquet
 pyarrow
+
+# --- UTILIDADES ---
+setuptools
