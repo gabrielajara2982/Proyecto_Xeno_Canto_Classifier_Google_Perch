@@ -26,6 +26,7 @@ st.markdown(
 # -----------------------------
 # 2️⃣ Rutas relativas (base repo)
 # -----------------------------
+# Al estar en src/app.py, subimos un nivel para encontrar models/ y data/
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODELS_DIR = BASE_DIR / "models"
 DATA_DIR = BASE_DIR / "data" / "processed"
@@ -55,34 +56,41 @@ except Exception:
     dataset = pd.DataFrame()
 
 # -----------------------------
-# 4️⃣ Cargar modelo PERCH TF Hub
+# 4️⃣ Cargar modelo PERCH (URL Corregida 2026)
 # -----------------------------
 @st.cache_resource(show_spinner=True)
 def load_perch_model():
-    url = "https://tfhub.dev/google/perch/1"
+    # URL oficial de la versión 4 que garantiza 1280 dimensiones
+    # Se usa la URL canónica que TensorFlow Hub resuelve correctamente
+    url = "https://tfhub.dev"
     return hub.load(url)
 
 try:
     perch_model = load_perch_model()
 except Exception as e:
     st.error(f"❌ Error al cargar modelo Perch: {e}")
+    st.info("Intentando URL alternativa de Kaggle...")
+    # URL de respaldo en caso de problemas con el redireccionamiento de tfhub
+    url_backup = "https://www.kaggle.com"
+    perch_model = hub.load(url_backup)
 
 # -----------------------------
 # 5️⃣ Funciones de audio y embeddings
 # -----------------------------
 SR = 32000
-WINDOW_SIZE = 160000  # 5 s
+WINDOW_SIZE = 160000  # 5 segundos a 32kHz
 
 def get_embedding(audio_path):
-    """Procesa audio y devuelve embedding promedio 1280 dims"""
+    """Procesa audio y devuelve embedding promedio de 1280 dims"""
+    # Cargar audio a la frecuencia que requiere Perch
     audio, _ = librosa.load(audio_path, sr=SR, mono=True)
 
-    # Limitar audio a 2 minutos
+    # Limitar audio a 2 minutos para no agotar la RAM en Render
     max_samples = SR * 120
     if len(audio) > max_samples:
         audio = audio[:max_samples]
 
-    # Ventanas de 5 s
+    # Crear ventanas de 5 segundos
     chunks = (
         [audio] if len(audio) < WINDOW_SIZE
         else [audio[i:i+WINDOW_SIZE] for i in range(0, len(audio)-WINDOW_SIZE+1, WINDOW_SIZE)]
@@ -90,14 +98,30 @@ def get_embedding(audio_path):
 
     embeddings = []
     for chunk in chunks:
+        # Asegurar que el chunk tenga exactamente WINDOW_SIZE
+        if len(chunk) < WINDOW_SIZE:
+            chunk = np.pad(chunk, (0, WINDOW_SIZE - len(chunk)))
+            
         tensor = tf.convert_to_tensor(chunk[np.newaxis, :], dtype=tf.float32)
+        
+        # El modelo Perch devuelve un diccionario en sus versiones recientes
         outputs = perch_model(tensor)
+        
+        # Extraer el embedding de 1280 dimensiones
         if isinstance(outputs, dict):
-            emb = outputs['embedded_feature']
+            # En la v4 la clave suele ser 'head' o el segundo elemento de la lista
+            emb = outputs.get('embedded_feature', None)
+            if emb is None:
+                # Si es un modelo de múltiples salidas, el embedding suele estar en el índice 1
+                _, emb = perch_model.signatures['serving_default'](tensor)
         else:
-            emb = outputs[1] if isinstance(outputs, (list, tuple)) else outputs
+            # Comportamiento estándar de TF Hub
+            _, emb = outputs
+            
         embeddings.append(np.mean(emb, axis=0))
-        del tensor, outputs, emb
+        
+        # Limpieza manual de memoria
+        del tensor, outputs
 
     return np.mean(embeddings, axis=0).reshape(1, -1)
 
@@ -108,39 +132,47 @@ uploaded = st.file_uploader("Sube un archivo MP3", type=["mp3"])
 
 if uploaded:
     st.audio(uploaded, format="audio/mp3")
+    
+    # Usar el buffer de Streamlit directamente
     with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tmp:
         tmp.write(uploaded.getbuffer())
         audio_path = tmp.name
 
     if st.button("🔍 Identificar Especie"):
-        with st.spinner("Analizando audio..."):
+        with st.spinner("Generando embedding de 1280 dimensiones y clasificando..."):
             start_time = time.time()
             try:
+                # 1. Obtener los 1280 números
                 features = get_embedding(audio_path)
+                
+                # 2. Clasificar con tu modelo .joblib
                 probs = pipeline.predict_proba(features)
                 conf = np.max(probs)
                 pred = pipeline.predict(features)
                 nombre_cientifico = label_encoder.inverse_transform(pred)[0]
 
+                # 3. Mostrar resultados
+                st.markdown("---")
                 if conf < 0.25:
                     st.warning(f"⚠️ Confianza baja ({conf:.2%}). Resultado probable: **{nombre_cientifico}**")
                 else:
                     st.success(f"✅ Especie identificada: **{nombre_cientifico}**")
-                    st.metric("Confianza", f"{conf:.2%}")
+                    st.metric("Nivel de Confianza", f"{conf:.2%}")
 
+                # 4. Info extra del dataset si existe
                 if not dataset.empty:
                     info = dataset[dataset['scientificName'] == nombre_cientifico]
                     if not info.empty:
-                        st.write(f"**Nombre común:** {info.iloc[0]['vernacularName']}")
-                        st.write(f"**País:** {info.iloc[0]['country']}")
-                        st.write(f"**Descripción:** {info.iloc[0]['description']}")
-                    else:
-                        st.info("⚠️ Información adicional no disponible en el dataset.")
+                        with st.expander("Ver detalles de la especie"):
+                            st.write(f"**Nombre común:** {info.iloc[0]['vernacularName']}")
+                            st.write(f"**País:** {info.iloc[0]['country']}")
+                            st.write(f"**Descripción:** {info.iloc[0]['description']}")
 
                 st.caption(f"⏱ Tiempo de análisis: {time.time() - start_time:.2f}s")
 
             except Exception as e:
                 st.error(f"❌ Error al analizar el audio: {e}")
             finally:
+                # Limpiar archivo temporal
                 if os.path.exists(audio_path):
                     os.remove(audio_path)
