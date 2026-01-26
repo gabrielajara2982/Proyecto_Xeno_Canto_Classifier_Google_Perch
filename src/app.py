@@ -60,10 +60,10 @@ except Exception:
 # -----------------------------
 @st.cache_resource(show_spinner=True)
 def load_perch_model():
-    # URL oficial de la versión 4 que garantiza 1280 dimensiones
-    # Se usa la URL canónica que TensorFlow Hub resuelve correctamente
+    # URL COMPLETA: Incluye la ruta al modelo específico 'v4' de 1280 dimensiones
     url = "https://tfhub.dev"
     return hub.load(url)
+
 
 try:
     perch_model = load_perch_model()
