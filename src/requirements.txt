@@ -1,3 +1,8 @@
+# Actualizar pip y herramientas de build primero
+pip>=25.3
+setuptools>=68.0
+wheel>=0.40
+
 # CORE UI
 streamlit>=1.40.0
 
