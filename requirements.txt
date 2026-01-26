@@ -1,14 +1,13 @@
 # MOTOR CORE Y UI
 streamlit>=1.40.0
 
-# TensorFlow y Perch 1280 dims
-tensorflow-cpu>=2.15.0
+# TensorFlow y Perch embeddings
+tensorflow-cpu==2.15.0
 tensorflow-hub>=0.13.0
 
 # PROCESAMIENTO DE AUDIO
 librosa>=0.11.0
 soundfile>=0.13.1
-soxr>=1.0.3
 audioread>=3.1.0
 
 # MACHINE LEARNING
@@ -17,10 +16,7 @@ joblib>=1.5.0
 scipy>=1.15.0
 
 # MANIPULACIÓN DE DATOS
-numpy<2.0.0
+numpy>=1.25.0,<2.0.0
 pandas>=2.4.0
-fastparquet>=2026.1.0
-pyarrow>=19.0.0
-
-# UTILIDADES
-setuptools
+fastparquet>=2024.0.0
+pyarrow>=12.0.0
