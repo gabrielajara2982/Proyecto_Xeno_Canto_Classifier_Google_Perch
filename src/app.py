@@ -6,7 +6,6 @@ import numpy as np
 import librosa
 import joblib
 import tensorflow as tf
-import kagglehub  
 import pandas as pd
 from pathlib import Path
 
@@ -33,6 +32,7 @@ DATA_DIR = BASE_DIR / "data" / "processed"
 PIPELINE_FILE = MODELS_DIR / "perch_logreg_softmax.joblib"
 LABEL_ENCODER_FILE = MODELS_DIR / "label_encoder.joblib"
 DATASET_PATH = DATA_DIR / "df_final_filtrado.parquet"
+PERCH_MODEL_PATH = BASE_DIR / "perch_model"  # ruta donde se descomprime en Build Command
 
 # -----------------------------
 # 3️⃣ Cargar clasificador y dataset
@@ -54,18 +54,12 @@ except Exception:
     dataset = pd.DataFrame()
 
 # -----------------------------
-# 4️⃣ Cargar modelo PERCH (CORREGIDO PARA RENDER 2026)
+# 4️⃣ Cargar modelo PERCH
 # -----------------------------
 @st.cache_resource(show_spinner=True)
 def load_perch_model():
     try:
-        # Descarga el modelo a una carpeta local temporal del servidor
-        # Esto evita el error de "valid module" al no usar URLs directas
-        with st.spinner("Descargando pesos del modelo Perch desde Kaggle..."):
-            model_path = kagglehub.model_download("google/perch/tensorFlow2/perch")
-        
-        # Carga el modelo desde la ruta física local
-        return tf.saved_model.load(model_path)
+        return tf.saved_model.load(str(PERCH_MODEL_PATH))
     except Exception as e:
         st.error(f"❌ Error crítico al cargar el modelo Perch: {e}")
         return None
@@ -76,7 +70,7 @@ perch_model = load_perch_model()
 # 5️⃣ Funciones de audio y embeddings
 # -----------------------------
 SR = 32000
-WINDOW_SIZE = 160000 
+WINDOW_SIZE = 160000
 
 def get_embedding(audio_path):
     """Procesa audio y devuelve embedding promedio de 1280 dims"""
@@ -95,20 +89,18 @@ def get_embedding(audio_path):
     for chunk in chunks:
         if len(chunk) < WINDOW_SIZE:
             chunk = np.pad(chunk, (0, WINDOW_SIZE - len(chunk)))
-            
+
         tensor = tf.convert_to_tensor(chunk[np.newaxis, :], dtype=tf.float32)
-        
-        # Ejecutar modelo
         outputs = perch_model(tensor)
-        
-        # Extraer embeddings de 1280 dims
+
         if isinstance(outputs, dict):
             emb = outputs.get('embedded_feature', None)
         else:
             _, emb = outputs
-            
+
         embeddings.append(np.mean(emb, axis=0))
-        
+        del tensor
+
     return np.mean(embeddings, axis=0).reshape(1, -1)
 
 # -----------------------------
@@ -118,7 +110,7 @@ uploaded = st.file_uploader("Sube un archivo de audio", type=["mp3", "wav", "m4a
 
 if uploaded:
     st.audio(uploaded)
-    
+
     with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tmp:
         tmp.write(uploaded.getbuffer())
         audio_path = tmp.name
