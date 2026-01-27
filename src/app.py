@@ -1,8 +1,13 @@
-import streamlit as st
+import sys
 import os
+
+# 1. PARCHE DE COMPATIBILIDAD (Soluciona el error de numpy._core)
+import numpy as np
+sys.modules['numpy._core'] = np.core
+ 
+import streamlit as st
 import tempfile
 import time
-import numpy as np
 import librosa
 import joblib
 import tensorflow as tf
@@ -22,17 +27,22 @@ st.markdown(
     "Modelo **Google Perch 1280 dims** con clasificador entrenado. Fuente: XenoCanto"
 )
 
+
+#2️⃣ Rutas relativas (CORREGIDAS PARA ESTRUCTURA SRC/)
 # -----------------------------
-# 2️⃣ Rutas relativas (base repo)
-# -----------------------------
-BASE_DIR = Path(__file__).resolve().parent.parent  # sube de src/ a la raíz
+# Path(__file__).resolve().parent es la carpeta 'src'
+SRC_DIR = Path(__file__).resolve().parent 
+# BASE_DIR es la raíz del proyecto (un nivel arriba de 'src')
+BASE_DIR = SRC_DIR.parent 
+
+# Definición de rutas apuntando a la raíz
 MODELS_DIR = BASE_DIR / "models"
-DATA_DIR = BASE_DIR / "data/processed"
+DATA_DIR = BASE_DIR / "data" / "processed"
+PERCH_MODEL_PATH = BASE_DIR / "perch_model"
 
 PIPELINE_FILE = MODELS_DIR / "perch_logreg_softmax.joblib"
 LABEL_ENCODER_FILE = MODELS_DIR / "label_encoder.joblib"
 DATASET_PATH = DATA_DIR / "df_final_filtrado.parquet"
-PERCH_MODEL_PATH = BASE_DIR / "perch_model"  # Carpeta con modelo PERCH
 
 # -----------------------------
 # 3️⃣ Cargar clasificador y dataset
